@@ -1,0 +1,194 @@
+{
+  "site_name": "Kinesis Money due diligence",
+  "as_of": "23 December 2026",
+  "headline": "Kinesis strains to pay; fraud remains unproven",
+  "verdict": "Unresolved liquidity and governance risk: neither a proven fraud nor a clean bill of health.",
+  "lead": [
+    "No regulator, court, auditor or mainstream news organisation has found that Kinesis Money committed fraud. This research located no warning notice, enforcement action, lawsuit or insolvency filing against Kinesis Cayman, Kinesis AG or the affiliated custodian Allocated Bullion Exchange (ABX).",
+    "What the record does establish is narrower but serious. Since mid-2026 customers have reported fiat, crypto and physical-metal withdrawals pending for weeks to months, and the reserve reports are physical inspections commissioned by ABX, a related company run by the same chief executive."
+  ],
+  "figures_note": "Figures are in US dollars and were read on or about 23 December 2026. Each links to the passage of the report that sources it.",
+  "figures": [
+    {
+      "label": "Fraud findings by any authority",
+      "value": "None found",
+      "note": "No regulator warning, enforcement action, lawsuit or insolvency notice was located. Several registers were not queried directly.",
+      "ref": "report#1"
+    },
+    {
+      "label": "Trustpilot score",
+      "value": "2.1 / 5",
+      "delta": "from 3.5 in May 2026",
+      "direction": "down",
+      "tone": "bad",
+      "note": "798 reviews. Nine of the ten latest were one-star accounts of unpaid withdrawals.",
+      "ref": "report#5"
+    },
+    {
+      "label": "KAU traded in 24 hours",
+      "value": "$56.7K",
+      "note": "About 0.02% of its market value, almost all on Kinesis's own exchange.",
+      "ref": "report#5"
+    },
+    {
+      "label": "Gold counted, October 2026",
+      "value": "2.74 t",
+      "note": "Plus 3.68 million ounces of silver. The inspection was commissioned by ABX and disclaims any guarantee of title.",
+      "ref": "report#4"
+    },
+    {
+      "label": "Metal value implied by tokens",
+      "value": "$468M",
+      "note": "KAU about $314 million and KAG about $154 million at late-December prices.",
+      "ref": "report#4"
+    },
+    {
+      "label": "KVT price",
+      "value": "$219",
+      "delta": "78% below the $1,000 sale price",
+      "direction": "down",
+      "tone": "bad",
+      "note": "About $6,700 of daily volume, with every trading pair flagged inactive.",
+      "ref": "report#5"
+    },
+    {
+      "label": "KVT sale, verified",
+      "value": "$60.35M",
+      "note": "Sold to 110 investors: about 24% of the $255 million offering filed with the SEC.",
+      "ref": "report#2"
+    },
+    {
+      "label": "Holder's yield, April 2026",
+      "value": "0.03\u20130.04%",
+      "note": "A year, against audited supply: far below the cost of getting in and out.",
+      "ref": "report#5"
+    }
+  ],
+  "chart": {
+    "title": "Kinesis gold is a small part of the tokenised-gold market",
+    "subtitle": "Market value, late December 2026, US$ billions",
+    "source": "CoinGecko and CoinPaprika, as cited in the report. KAU supply is issuer-reported.",
+    "ref": "report#5",
+    "rows": [
+      {"name": "Tether Gold (XAUT)", "value": 2.91, "label": "$2.91B"},
+      {"name": "PAX Gold (PAXG)", "value": 1.56, "label": "$1.56B"},
+      {"name": "Kinesis gold (KAU)", "value": 0.314, "label": "$0.31B", "emphasis": true}
+    ]
+  },
+  "grades_intro": "The public record on Kinesis is polarised. Nearly all critical analysis traces to two anonymous critics and one competitor, and most favourable coverage comes from paid affiliates, so each claim is graded by how well it is substantiated.",
+  "grades": [
+    {
+      "key": "a",
+      "title": "Substantiated in primary documents",
+      "items": [
+        "Reserve reports are scoped physical inspections commissioned by ABX. Since October 2026 they carry an explicit disclaimer covering title and existence.",
+        "Reviews turned sharply negative over unpaid withdrawals, and Kinesis confirmed a brief pause in October 2026.",
+        "KVT was sold with extreme return projections and trades about 78% below its sale price.",
+        "Kinesis and ABX share a chief executive, a finance chief and three other senior managers."
+      ]
+    },
+    {
+      "key": "b",
+      "title": "Credible but unproven",
+      "items": [
+        "1.24 million KAU moved to the issuer's emission account three days before ABX's October 2026 inventory.",
+        "ABX's statutory auditors disclaimed an opinion on its FY2020, FY2021 and FY2024 accounts.",
+        "Most historical fee volume came from incentive-driven mint-and-redeem cycling.",
+        "Some customers were paid only after a regulator complaint or a lawyer's letter."
+      ]
+    },
+    {
+      "key": "c",
+      "title": "Unverified",
+      "items": [
+        "Assertions that Kinesis is a Ponzi scheme or insolvent. They come from individual reviewers who offer no evidence."
+      ]
+    },
+    {
+      "key": "d",
+      "title": "Checked and false or outdated",
+      "items": [
+        "Claims that Kinesis has never been audited, that the October 2026 audit is missing, and that it is cut off from SWIFT."
+      ]
+    }
+  ],
+  "grades_ref": "report#1",
+  "sections": [
+    {
+      "title": "Fraud evidence",
+      "summary": "No authority has found fraud. The claims sort into four grades of evidence.",
+      "ref": "report#1"
+    },
+    {
+      "title": "Corporate structure and licensing",
+      "summary": "A Cayman company fronts a group entwined with ABX. Its one claimed licence is unverified.",
+      "ref": "report#2"
+    },
+    {
+      "title": "Leadership",
+      "summary": "The same five executives run both the token issuer and its custodian.",
+      "ref": "report#3"
+    },
+    {
+      "title": "Reserves",
+      "summary": "Inspections confirm metal on count day, not title or token backing.",
+      "ref": "report#4"
+    },
+    {
+      "title": "Liquidity and withdrawals",
+      "summary": "Trading is thin, and cash-out has slowed since mid-2026.",
+      "ref": "report#5"
+    },
+    {
+      "title": "Risks",
+      "summary": "Risk concentrates where the contract leaves Kinesis discretion.",
+      "ref": "report#6"
+    },
+    {
+      "title": "Benefits",
+      "summary": "Title wording, free storage and a 100-gram redemption minimum are real on paper.",
+      "ref": "report#7"
+    },
+    {
+      "title": "Conclusion",
+      "summary": "The open questions are title, encumbrance, liabilities and payout speed.",
+      "ref": "report#8"
+    }
+  ],
+  "notes": [
+    {
+      "slug": "corporate-structure-regulation",
+      "title": "Corporate structure and regulation",
+      "summary": "Entities, governing law, licences, regulator warnings, the KVT sale, the ABX relationship and partnerships."
+    },
+    {
+      "slug": "founders-leadership",
+      "title": "Founders and leadership",
+      "summary": "Thomas Coughlin, the executive team, court and registry checks, ownership, promoters and the referral structure."
+    },
+    {
+      "slug": "fraud-claims-complaints-audits",
+      "title": "Fraud claims, complaints and audits",
+      "summary": "Each allegation graded A to D, the reserve audits read directly, vaults, complaints, KVT and incidents."
+    },
+    {
+      "slug": "liquidity-tokens-yield",
+      "title": "Liquidity, tokens and yield",
+      "summary": "Supply, volumes, the peg, withdrawals, redemption, fees, yield mechanics and the blockchain."
+    },
+    {
+      "slug": "benefits-risks-competitors",
+      "title": "Benefits, risks and competitors",
+      "summary": "Product scope, marketing against the legal terms, insolvency and custody risk, regulation and a peer comparison."
+    }
+  ],
+  "checks_intro": "Each open question could be closed by a document Kinesis and ABX already control. Four checks would move the assessment in either direction and cost little.",
+  "checks": [
+    "The Cayman regulator's register entry behind licence reference 2210434.",
+    "ABX's accounts and auditor opinions as lodged with the Australian regulator ASIC.",
+    "Whether withdrawal times normalise and documented redemptions are delivered.",
+    "Whether Kinesis explains the fall from 3.98 million to 2.74 million KAU in circulation."
+  ],
+  "checks_ref": "report#8",
+  "disclaimer": "Independent research, not affiliated with Kinesis Money or ABX. It reports facts and attributed opinions and is not investment advice."
+}

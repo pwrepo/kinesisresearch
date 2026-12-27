@@ -1,28 +1,65 @@
 # Kinesis research
 
-Due-diligence research on Kinesis Money (kinesis.money), the gold- and silver-backed token platform (KAU, KAG, KVT). The repo holds the research today and is intended to become a web app deployed on Vercel.
+Due-diligence research on Kinesis Money (kinesis.money), the gold- and silver-backed token platform (KAU, KAG, KVT), published as a static website on Vercel.
 
-The research is current to 23 December 2026. It reports facts and attributed opinions and is not investment advice.
+The research is current to 23 December 2026. It reports facts and attributed opinions and is not investment advice. It is independent and not affiliated with Kinesis Money or ABX.
 
-## Contents
+## The site
+
+| Page | What it shows |
+| --- | --- |
+| `/` | Overview: the assessment, key figures, graded evidence and the open checks |
+| `/report/` | The executive report, with a table of contents |
+| `/notes/` | The five research files and how their findings are labelled |
+| `/notes/<file>/` | One research file |
+| `/sources/` | Every cited link, grouped by site |
+
+Search covers the report and all five research files. Press `/` on any page.
+
+## Layout
 
 | Path | What it is |
 | --- | --- |
-| `content/report.md` | The executive summary, with inline source links |
-| `content/notes/corporate-structure-regulation.md` | Entities, licensing, the KVT sale, partnerships |
-| `content/notes/founders-leadership.md` | Founders, executives, ownership, promoters |
-| `content/notes/fraud-claims-complaints-audits.md` | Allegations, complaints, reserve audits |
-| `content/notes/liquidity-tokens-yield.md` | Market data, withdrawals, fees, yield mechanics |
-| `content/notes/benefits-risks-competitors.md` | Product scope, legal terms, peer comparison |
+| `content/report.md` | The executive report |
+| `content/notes/*.md` | The research files behind it |
+| `content/overview.json` | The overview page: headline, key figures, chart, graded evidence |
+| `site/build.py` | Turns `content/` into the site |
+| `site/static/` | The stylesheet and the search script |
+| `public/` | The built site. Generated: do not edit by hand |
+| `vercel.json` | Tells Vercel to serve `public/` and sets response headers |
 
-The notes are the working material behind the report. Each finding in them is tagged by source type (primary, company claim, third-party, adversarial or unverified).
+## Changing the content
+
+Node.js is not needed. The build uses Python 3.9 or later and one library.
+
+Set up once:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+After editing anything in `content/` or `site/`, rebuild:
+
+```bash
+.venv/bin/python site/build.py
+```
+
+Preview locally at http://localhost:4173:
+
+```bash
+python3 -m http.server 4173 --directory public
+```
+
+Commit `public/` along with the source change. Vercel runs no build step: it serves `public/` exactly as committed, so a change that is not rebuilt does not reach the site.
+
+## Deployment
+
+The Vercel project `kinesisresearch` is connected to this repository with no framework preset. Its production branch is `research/initial-import`; pushes to any other branch get a preview deployment.
+
+Deployments are behind Vercel Authentication, so only members of the Vercel team can open them. Pages also carry `noindex` so search engines do not list them if that protection is ever lifted. Review both before making the site public: the research names real people and relays unverified allegations, each labelled as such.
 
 ## Reading the evidence
 
 - Most critical analysis traces to two anonymous critics and one competitor; most favourable coverage comes from paid affiliates.
 - Figures on ABX's accounts are second-hand from one critic's reading of paywalled filings.
 - The Cayman licence claim was not confirmed on the regulator's register.
-
-## Status
-
-No app code yet. The app framework, page structure and Vercel project are still to be set up.
