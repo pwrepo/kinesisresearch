@@ -171,6 +171,11 @@ svg .fill {
   color: var(--ink);
 }
 
+.brand-sub {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
 .brand-mark {
   width: 0.7rem;
   height: 0.7rem;
@@ -181,6 +186,7 @@ svg .fill {
 .site-nav {
   display: flex;
   gap: 0.25rem;
+  min-width: 0;
   margin-left: auto;
   overflow-x: auto;
   scrollbar-width: none;
@@ -226,6 +232,36 @@ svg .fill {
 .search-open:hover {
   color: var(--ink);
   border-color: var(--line-2);
+}
+
+/* language switch: two links, the current one filled */
+.lang {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.lang a {
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.lang a:hover {
+  color: var(--ink);
+}
+
+.lang a[aria-current="true"] {
+  background: var(--ink);
+  color: var(--plane);
 }
 
 kbd {
@@ -1241,7 +1277,7 @@ mark {
   }
 
   .toc summary::after {
-    content: "Show";
+    content: attr(data-show);
     float: right;
     color: var(--link);
     letter-spacing: 0;
@@ -1249,7 +1285,7 @@ mark {
   }
 
   .toc details[open] summary::after {
-    content: "Hide";
+    content: attr(data-hide);
   }
 }
 
@@ -1268,6 +1304,11 @@ mark {
 
   .brand {
     flex: 1;
+    min-width: 0;
+  }
+
+  .brand-sub {
+    display: none;
   }
 
   .site-nav {
@@ -1276,8 +1317,13 @@ mark {
     margin: 0 -0.65rem;
   }
 
-  .search-open kbd {
+  .search-open kbd,
+  .search-open span {
     display: none;
+  }
+
+  .search-open {
+    padding: 0.45rem 0.55rem;
   }
 
   html {

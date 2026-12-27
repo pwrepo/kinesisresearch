@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Build the static site in public/ from the Markdown and JSON in content/.
 
+English is the source language and lives at /. Each other language in LANGS
+is built from content/<lang>/ and served under /<lang>/. A file that has no
+translation yet falls back to the English text, with a warning.
+
 Usage:  .venv/bin/python site/build.py
 """
 from __future__ import annotations
@@ -10,6 +14,7 @@ import html
 import json
 import re
 import shutil
+import sys
 from collections import OrderedDict
 from pathlib import Path
 from urllib.parse import urlparse
@@ -21,44 +26,38 @@ CONTENT = ROOT / "content"
 STATIC = ROOT / "site" / "static"
 OUT = ROOT / "public"
 
-esc = html.escape
+LANGS = ("en", "ru")
+SOURCE_LANG = "en"
+STRINGS = json.loads((ROOT / "site" / "strings.json").read_text(encoding="utf-8"))
 
-# --------------------------------------------------------------------------
-# Source-type tags used in the research notes, shown as small labels.
-# class -> which colour dot the label carries (see styles.css).
-# --------------------------------------------------------------------------
-TAGS = {
-    "PRIMARY": ("primary", "Primary"),
-    "REGISTRY": ("primary", "Registry"),
-    "LEGAL": ("primary", "Legal text"),
-    "PRESS": ("independent", "Press"),
-    "THIRD-PARTY": ("independent", "Third party"),
-    "AGGREGATOR": ("independent", "Aggregator"),
-    "COMPANY": ("company", "Company"),
-    "COMPANY CLAIM": ("company", "Company claim"),
-    "MARKETING": ("company", "Marketing"),
-    "affiliate": ("company", "Affiliate"),
-    "CRITIC": ("adversarial", "Critic"),
-    "ADVERSARIAL / UNVERIFIED": ("adversarial", "Adversarial, unverified"),
-    "critic": ("adversarial", "Critic"),
-    "complainant": ("adversarial", "Complainant"),
-    "competitor": ("adversarial", "Competitor"),
+# class of each source tag -> which colour dot its label carries (styles.css)
+TAG_CLASS = {
+    "PRIMARY": "primary",
+    "REGISTRY": "primary",
+    "LEGAL": "primary",
+    "PRESS": "independent",
+    "THIRD-PARTY": "independent",
+    "AGGREGATOR": "independent",
+    "COMPANY": "company",
+    "COMPANY CLAIM": "company",
+    "MARKETING": "company",
+    "affiliate": "company",
+    "CRITIC": "adversarial",
+    "ADVERSARIAL / UNVERIFIED": "adversarial",
+    "critic": "adversarial",
+    "complainant": "adversarial",
+    "competitor": "adversarial",
 }
-# A tag may carry a qualifier: [PRIMARY — archive], [LEGAL, cl. 4.1], [THIRD-PARTY; competitor].
+# A tag may carry a qualifier: [PRIMARY - archive], [LEGAL, cl. 4.1], [THIRD-PARTY; competitor].
 TAG_RE = re.compile(
     r"\[("
-    + "|".join(re.escape(k) for k in sorted(TAGS, key=len, reverse=True))
-    + r")(?:(?:\s*[;,]|\s+[—–/]|\s+(?=via ))\s*([^\]]{1,90}))?\]"
+    + "|".join(re.escape(k) for k in sorted(TAG_CLASS, key=len, reverse=True))
+    + r")(?:(?:\s*[;,]|\s+[\u2014\u2013/]|\s+(?=via ))\s*([^\]]{1,120}))?\]"
 )
-
-# Evidence grades used only in the fraud-claims notes.
-GRADES = {
-    "A": "Substantiated",
-    "B": "Credible, unproven",
-    "C": "Unverified",
-    "D": "False or outdated",
-}
+# Evidence grades, used only in the fraud-claims file.
 GRADE_RE = re.compile(r"\[([ABCD])\]")
+# In Russian text, keep digit groups together: 2 741 630 must not wrap.
+DIGIT_GROUP_RE = re.compile(r"(?<=\d) (?=\d{3}(?!\d))")
 
 ICONS = {
     "a": '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M4.8 8.3l2.2 2.2 4.2-4.6"/></svg>',
@@ -72,12 +71,22 @@ ICONS = {
 }
 
 
+def prefix(lang: str) -> str:
+    return "" if lang == SOURCE_LANG else "/" + lang
+
+
+def esc(text: str, lang: str = SOURCE_LANG, quote: bool = True) -> str:
+    out = html.escape(text, quote=quote)
+    if lang == "ru":
+        out = DIGIT_GROUP_RE.sub("\u00a0", out)
+    return out
+
+
 # --------------------------------------------------------------------------
 # Markdown
 # --------------------------------------------------------------------------
 def slugify(text: str) -> str:
-    text = text.lower()
-    text = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    text = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return text[:72].rstrip("-") or "section"
 
 
@@ -107,32 +116,31 @@ def make_markdown() -> MarkdownIt:
         return self.renderToken(tokens, idx, options, env)
 
     def text(self, tokens, idx, options, env):
-        out = esc(tokens[idx].content, quote=False)
+        lang = env.get("lang", SOURCE_LANG)
+        strings = STRINGS[lang]
+        out = esc(tokens[idx].content, lang, quote=False)
 
         def tag(match):
-            cls, label = TAGS[match.group(1)]
-            out = '<span class="tag tag-%s">%s</span>' % (cls, label)
+            key = match.group(1)
+            label = '<span class="tag tag-%s">%s</span>' % (TAG_CLASS[key], esc(strings["tags"][key]))
             if match.group(2):
-                out += ' <span class="tag-q">%s</span>' % match.group(2).strip()
-            return out
+                label += ' <span class="tag-q">%s</span>' % match.group(2).strip()
+            return label
 
         out = TAG_RE.sub(tag, out)
         if env.get("grades"):
 
             def grade(match):
                 key = match.group(1)
-                return '<span class="grade grade-%s" title="%s">%s%s</span>' % (
-                    key.lower(),
-                    GRADES[key],
-                    ICONS[key.lower()],
-                    GRADES[key],
-                )
+                label = esc(strings["grades"][key])
+                return '<span class="grade grade-%s">%s%s</span>' % (key.lower(), ICONS[key.lower()], label)
 
             out = GRADE_RE.sub(grade, out)
         return out
 
     def table_open(self, tokens, idx, options, env):
-        return '<div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table>\n'
+        label = esc(STRINGS[env.get("lang", SOURCE_LANG)]["table_label"])
+        return '<div class="table-wrap" tabindex="0" role="region" aria-label="%s"><table>\n' % label
 
     def table_close(self, tokens, idx, options, env):
         return "</table></div>\n"
@@ -149,45 +157,63 @@ MD = make_markdown()
 
 class Doc:
     """One Markdown file, parsed: body HTML, table of contents, search
-    sections and outbound links."""
+    sections and outbound links.
 
-    def __init__(self, path: Path, url: str, label: str, toc_depth: int, grades: bool = False):
+    `anchors` is the heading list of the English version of the same file.
+    A translation reuses those ids, heading by heading, so that a link to
+    /report/#some-section also works as /ru/report/#some-section.
+    """
+
+    def __init__(self, path, url, label, toc_depth, lang, grades=False, anchors=None):
         self.path = path
         self.url = url
         self.label = label
         self.title = label
+        self.lang = lang
         self.toc = []  # [(level, id, text)]
+        self.headings = []  # [(level, id)]
         self.h2_ids = []
-        self.sections = []  # [{"h": heading, "u": url, "t": text}]
+        self.sections = []  # [{"p", "h", "u", "t"}]
         self.links = []  # [(href, text)]
 
         source = path.read_text(encoding="utf-8")
         self.words = len(re.findall(r"\w+", source))
-        env = {"grades": grades}
+        env = {"grades": grades, "lang": lang}
         tokens = MD.parse(source, env)
+
+        if anchors is not None:
+            levels = [int(t.tag[1]) for t in tokens if t.type == "heading_open" and t.tag != "h1"]
+            if levels != [level for level, _ in anchors]:
+                raise SystemExit(
+                    "%s: headings do not match the English file (%d here, %d there). "
+                    "Run site/i18n_tools.py check on it." % (path, len(levels), len(anchors))
+                )
 
         used = {}
         kept = []
         current_h2 = ""
-        section = {"h": "Introduction", "u": url, "t": []}
+        section = {"h": STRINGS[lang]["search_intro"], "u": url, "t": []}
         i = 0
         while i < len(tokens):
             token = tokens[i]
             if token.type == "heading_open":
-                inline = tokens[i + 1]
-                text = plain_text(inline).strip()
+                text = plain_text(tokens[i + 1]).strip()
                 level = int(token.tag[1])
                 if level == 1:
                     self.title = text
                     i += 3  # drop the h1; the page header shows the title
                     continue
-                base = slugify(text)
-                if level > 2 and current_h2:
-                    base = slugify(current_h2)[:40].rstrip("-") + "-" + base
-                n = used.get(base, 0)
-                used[base] = n + 1
-                anchor = base if n == 0 else "%s-%d" % (base, n + 1)
+                if anchors is not None:
+                    anchor = anchors[len(self.headings)][1]
+                else:
+                    base = slugify(text)
+                    if level > 2 and current_h2:
+                        base = slugify(current_h2)[:40].rstrip("-") + "-" + base
+                    n = used.get(base, 0)
+                    used[base] = n + 1
+                    anchor = base if n == 0 else "%s-%d" % (base, n + 1)
                 token.attrSet("id", anchor)
+                self.headings.append((level, anchor))
                 if level == 2:
                     current_h2 = text
                     self.h2_ids.append(anchor)
@@ -205,6 +231,7 @@ class Doc:
         self._flush(section)
         self.html = MD.renderer.render(kept, MD.options, env)
         self.minutes = max(1, round(self.words / 230))
+        self.link_count = len({href for href, _ in self.links})
 
     def _flush(self, section):
         text = re.sub(r"\s+", " ", " ".join(section["t"])).strip()
@@ -232,21 +259,55 @@ class Doc:
 # --------------------------------------------------------------------------
 # Templates
 # --------------------------------------------------------------------------
-NAV = [
-    ("overview", "/", "Overview"),
-    ("report", "/report/", "Report"),
-    ("notes", "/notes/", "Research files"),
-    ("sources", "/sources/", "Sources"),
-]
+class Ctx:
+    """Everything a page of one language needs."""
+
+    def __init__(self, lang, site, docs, version):
+        self.lang = lang
+        self.t = STRINGS[lang]
+        self.site = site
+        self.docs = docs
+        self.version = version
+        self.prefix = prefix(lang)
+
+    def e(self, text, quote=True):
+        return esc(text, self.lang, quote)
+
+    def url(self, path):
+        return self.prefix + path
 
 
-def layout(*, title, description, active, body, site, version, page_class=""):
+def layout(ctx, *, title, description, active, path, body, page_class=""):
+    t = ctx.t
+    nav_items = [
+        ("overview", "/", t["nav_overview"]),
+        ("report", "/report/", t["nav_report"]),
+        ("notes", "/notes/", t["nav_notes"]),
+        ("sources", "/sources/", t["nav_sources"]),
+    ]
     nav = "".join(
-        '<a href="%s"%s>%s</a>' % (href, ' aria-current="page"' if key == active else "", label)
-        for key, href, label in NAV
+        '<a href="%s"%s>%s</a>' % (ctx.url(href), ' aria-current="page"' if key == active else "", esc(label))
+        for key, href, label in nav_items
+    )
+    langs = "".join(
+        '<a href="%s" lang="%s" hreflang="%s" title="%s" data-lang-link%s>%s</a>'
+        % (
+            prefix(code) + path,
+            STRINGS[code]["html_lang"],
+            STRINGS[code]["html_lang"],
+            esc(STRINGS[code]["lang_name"]),
+            ' aria-current="true"' if code == ctx.lang else "",
+            esc(STRINGS[code]["lang_short"]),
+        )
+        for code in LANGS
+    )
+    note = "<p>%s</p>" % esc(t["translation_note"]) if t["translation_note"] else ""
+    search_data = " ".join(
+        'data-%s="%s"' % (key.replace("search_", "msg-"), esc(t[key]))
+        for key in ("search_min", "search_loading", "search_none", "search_one", "search_many", "search_top", "search_error")
     )
     return """<!doctype html>
-<html lang="en">
+<html lang="{html_lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -259,12 +320,13 @@ def layout(*, title, description, active, body, site, version, page_class=""):
 <script src="/assets/app.js?v={version}" defer></script>
 </head>
 <body class="{page_class}">
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main">{skip}</a>
 <header class="site-head">
   <div class="wrap head-row">
-    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>{site_name}</a>
-    <nav class="site-nav" aria-label="Main">{nav}</nav>
-    <button class="search-open" type="button" data-search-open aria-haspopup="dialog">{search_icon}<span>Search</span><kbd>/</kbd></button>
+    <a class="brand" href="{home}"><span class="brand-mark" aria-hidden="true"></span><span>{brand_main}</span> <span class="brand-sub">{brand_sub}</span></a>
+    <nav class="site-nav" aria-label="{nav_label}">{nav}</nav>
+    <button class="search-open" type="button" data-search-open aria-haspopup="dialog" aria-label="{search}">{search_icon}<span>{search}</span><kbd>/</kbd></button>
+    <nav class="lang" aria-label="{lang_label}">{langs}</nav>
   </div>
 </header>
 <main id="main">
@@ -273,52 +335,65 @@ def layout(*, title, description, active, body, site, version, page_class=""):
 <footer class="site-foot">
   <div class="wrap">
     <p>{disclaimer}</p>
-    <p>Research current to {as_of}. Markets, licences and company pages change; check the linked sources before relying on any figure.</p>
+    <p>{current}</p>
+    {note}
   </div>
 </footer>
-<dialog class="search" data-search aria-label="Search the research">
+<dialog class="search" data-search data-index="{index}" {search_data} aria-label="{search_dialog}">
   <form method="dialog" class="search-bar">
     {search_icon}
-    <input type="search" data-search-input placeholder="Search the report and research files" autocomplete="off" spellcheck="false" aria-label="Search">
-    <button type="submit" class="search-close">Close</button>
+    <input type="search" data-search-input placeholder="{search_placeholder}" autocomplete="off" spellcheck="false" aria-label="{search}">
+    <button type="submit" class="search-close">{search_close}</button>
   </form>
-  <p class="search-status" data-search-status aria-live="polite">Type at least two characters.</p>
+  <p class="search-status" data-search-status aria-live="polite">{search_min}</p>
   <ol class="search-results" data-search-results></ol>
 </dialog>
 </body>
 </html>
 """.format(
+        html_lang=t["html_lang"],
         title=esc(title),
         description=esc(description),
-        version=version,
+        version=ctx.version,
         page_class=page_class,
-        site_name=esc(site["site_name"]),
+        skip=esc(t["skip"]),
+        home=ctx.url("/"),
+        brand_main=esc(t["brand_main"]),
+        brand_sub=esc(t["brand_sub"]),
+        nav_label=esc(t["nav_label"]),
         nav=nav,
+        search=esc(t["search"]),
         search_icon=ICONS["search"],
+        lang_label=esc(t["lang_label"]),
+        langs=langs,
         body=body,
-        disclaimer=esc(site["disclaimer"]),
-        as_of=esc(site["as_of"]),
+        disclaimer=ctx.e(ctx.site["disclaimer"]),
+        current=ctx.e(t["footer_current"].format(as_of=ctx.site["as_of"])),
+        note=note,
+        index=ctx.url("/search-index.json"),
+        search_data=search_data,
+        search_dialog=esc(t["search_dialog"]),
+        search_placeholder=esc(t["search_placeholder"]),
+        search_close=esc(t["search_close"]),
+        search_min=esc(t["search_min"]),
     )
 
 
-def toc_html(doc: Doc) -> str:
+def toc_html(ctx, doc) -> str:
     if not doc.toc:
         return ""
-    items = []
-    for level, anchor, text in doc.toc:
-        items.append('<li class="toc-l%d"><a href="#%s">%s</a></li>' % (level, anchor, esc(text)))
+    items = "".join(
+        '<li class="toc-l%d"><a href="#%s">%s</a></li>' % (level, anchor, ctx.e(text)) for level, anchor, text in doc.toc
+    )
     return (
-        '<nav class="toc" aria-label="On this page"><details open data-toc>'
-        "<summary>On this page</summary><ol>%s</ol></details></nav>" % "".join(items)
+        '<nav class="toc" aria-label="%s"><details open data-toc>'
+        '<summary data-show="%s" data-hide="%s">%s</summary><ol>%s</ol></details></nav>'
+        % (esc(ctx.t["toc_title"]), esc(ctx.t["toc_show"]), esc(ctx.t["toc_hide"]), esc(ctx.t["toc_title"]), items)
     )
 
 
-def doc_page(doc: Doc, *, eyebrow, lede, site, version, active, pager=""):
-    meta = "%s \u00b7 about %d min read \u00b7 %d cited links" % (
-        "As of " + site["as_of"],
-        doc.minutes,
-        len({href for href, _ in doc.links}),
-    )
+def doc_page(ctx, doc, *, eyebrow, lede, active, path, pager=""):
+    meta = ctx.t["doc_meta"].format(as_of=ctx.site["as_of"], min=doc.minutes, links=doc.link_count)
     body = """<div class="wrap doc">
   <header class="doc-head">
     <p class="eyebrow">{eyebrow}</p>
@@ -334,221 +409,234 @@ def doc_page(doc: Doc, *, eyebrow, lede, site, version, active, pager=""):
     </article>
   </div>
 </div>""".format(
-        eyebrow=esc(eyebrow),
-        title=esc(doc.title),
-        lede='<p class="lede">%s</p>' % esc(lede) if lede else "",
-        meta=esc(meta),
-        toc=toc_html(doc),
+        eyebrow=ctx.e(eyebrow),
+        title=ctx.e(doc.title),
+        lede='<p class="lede">%s</p>' % ctx.e(lede) if lede else "",
+        meta=ctx.e(meta),
+        toc=toc_html(ctx, doc),
         html=doc.html,
         pager=pager,
     )
     return layout(
-        title="%s \u2013 %s" % (doc.label, site["site_name"]),
+        ctx,
+        title="%s \u2013 %s" % (doc.label, ctx.site["site_name"]),
         description=lede or doc.title,
         active=active,
+        path=path,
         body=body,
-        site=site,
-        version=version,
         page_class="page-doc",
     )
 
 
-def resolve_ref(ref: str, docs: dict) -> str:
-    """'report#4' -> '/report/#<id of the 4th h2>'."""
+def resolve_ref(ctx, ref: str) -> str:
+    """'report#4' -> '<prefix>/report/#<id of the 4th h2>'."""
     key, _, index = ref.partition("#")
-    doc = docs[key]
+    doc = ctx.docs[key]
     if not index:
         return doc.url
     return "%s#%s" % (doc.url, doc.h2_ids[int(index) - 1])
 
 
-def figure_tile(fig, docs) -> str:
+def figure_tile(ctx, fig) -> str:
     delta = ""
     if fig.get("delta"):
         delta = '<p class="tile-delta tone-%s">%s<span>%s</span></p>' % (
             fig.get("tone", "neutral"),
             ICONS.get(fig.get("direction", ""), ""),
-            esc(fig["delta"]),
+            ctx.e(fig["delta"]),
         )
     return (
         '<a class="tile" href="%s"><p class="tile-label">%s</p><p class="tile-value">%s</p>%s'
         '<p class="tile-note">%s</p></a>'
-        % (resolve_ref(fig["ref"], docs), esc(fig["label"]), esc(fig["value"]), delta, esc(fig["note"]))
+        % (resolve_ref(ctx, fig["ref"]), ctx.e(fig["label"]), ctx.e(fig["value"]), delta, ctx.e(fig["note"]))
     )
 
 
-def chart_html(chart, docs) -> str:
+def chart_html(ctx, chart) -> str:
     top = max(row["value"] for row in chart["rows"])
     rows = []
     for row in chart["rows"]:
         share = row["value"] / top
-        tip = "%s: US$%s billion, %d%% of the largest" % (
-            row["name"],
-            ("%.2f" % row["value"]).rstrip("0").rstrip("."),
-            round(share * 100),
-        )
+        value = ("%.2f" % row["value"]).rstrip("0").rstrip(".")
+        if ctx.lang == "ru":
+            value = value.replace(".", ",")
+        tip = ctx.t["chart_tip"].format(name=row["name"], value=value, share=round(share * 100))
         rows.append(
             '<div class="bar-row%s" role="listitem" tabindex="0" data-tip="%s">'
             '<span class="bar-name">%s</span>'
             '<span class="bar-plot"><span class="bar" style="--v:%.4f"></span>'
             '<span class="bar-value">%s</span></span></div>'
-            % (" is-emphasis" if row.get("emphasis") else "", esc(tip), esc(row["name"]), share, esc(row["label"]))
+            % (" is-emphasis" if row.get("emphasis") else "", ctx.e(tip), ctx.e(row["name"]), share, ctx.e(row["label"]))
         )
     return """<figure class="chart">
   <figcaption><h3>{title}</h3><p>{subtitle}</p></figcaption>
   <div class="bars" role="list">{rows}</div>
-  <p class="chart-source">Source: {source} <a href="{href}">See the liquidity section</a>.</p>
+  <p class="chart-source">{source} <a href="{href}">{link}</a>.</p>
 </figure>""".format(
-        title=esc(chart["title"]),
-        subtitle=esc(chart["subtitle"]),
+        title=ctx.e(chart["title"]),
+        subtitle=ctx.e(chart["subtitle"]),
         rows="".join(rows),
-        source=esc(chart["source"]),
-        href=resolve_ref(chart["ref"], docs),
+        source=ctx.e(ctx.t["chart_source"].format(source=chart["source"])),
+        href=resolve_ref(ctx, chart["ref"]),
+        link=ctx.e(ctx.t["chart_link"]),
     )
 
 
-def home_page(site, docs, version) -> str:
-    lead = "".join("<p>%s</p>" % esc(p) for p in site["lead"])
-    tiles = "".join(figure_tile(fig, docs) for fig in site["figures"])
+def note_card(ctx, note) -> str:
+    doc = ctx.docs["notes/" + note["slug"]]
+    meta = ctx.t["card_meta"].format(sections=len(doc.h2_ids), min=doc.minutes, links=doc.link_count)
+    return '<a class="card" href="%s"><h3>%s</h3><p>%s</p><p class="card-meta">%s</p></a>' % (
+        doc.url,
+        ctx.e(note["title"]),
+        ctx.e(note["summary"]),
+        ctx.e(meta),
+    )
+
+
+def home_page(ctx) -> str:
+    site, t = ctx.site, ctx.t
+    lead = "".join("<p>%s</p>" % ctx.e(p) for p in site["lead"])
+    tiles = "".join(figure_tile(ctx, fig) for fig in site["figures"])
     grades = []
     for group in site["grades"]:
-        items = "".join("<li>%s</li>" % esc(item) for item in group["items"])
+        items = "".join("<li>%s</li>" % ctx.e(item) for item in group["items"])
         grades.append(
             '<section class="grade-card grade-%s"><h3>%s%s</h3><ul>%s</ul></section>'
-            % (group["key"], ICONS[group["key"]], esc(group["title"]), items)
+            % (group["key"], ICONS[group["key"]], ctx.e(group["title"]), items)
         )
     sections = "".join(
         '<li><a class="row-link" href="%s"><span class="row-num">%d</span><span class="row-text"><strong>%s</strong>'
         "<span>%s</span></span>%s</a></li>"
-        % (resolve_ref(s["ref"], docs), n, esc(s["title"]), esc(s["summary"]), ICONS["arrow"])
+        % (resolve_ref(ctx, s["ref"]), n, ctx.e(s["title"]), ctx.e(s["summary"]), ICONS["arrow"])
         for n, s in enumerate(site["sections"], 1)
     )
-    notes = "".join(note_card(note, docs) for note in site["notes"])
-    checks = "".join("<li>%s</li>" % esc(c) for c in site["checks"])
+    notes = "".join(note_card(ctx, note) for note in site["notes"])
+    checks = "".join("<li>%s</li>" % ctx.e(c) for c in site["checks"])
     body = """<div class="wrap home">
   <section class="hero">
-    <p class="eyebrow">Independent due diligence \u00b7 as of {as_of}</p>
+    <p class="eyebrow">{eyebrow}</p>
     <h1>{headline}</h1>
-    <p class="verdict"><span>Assessment</span>{verdict}</p>
+    <p class="verdict"><span>{assessment}</span>{verdict}</p>
     <div class="hero-lead">{lead}</div>
-    <p class="hero-actions"><a class="button" href="/report/">Read the full report{arrow}</a><a class="button button-quiet" href="/notes/">Browse the research files</a></p>
+    <p class="hero-actions"><a class="button" href="{report_url}">{btn_report}{arrow}</a><a class="button button-quiet" href="{notes_url}">{btn_notes}</a></p>
   </section>
 
   <section class="block" aria-labelledby="figures-h">
-    <h2 id="figures-h">Key figures</h2>
+    <h2 id="figures-h">{h_figures}</h2>
     <p class="block-intro">{figures_note}</p>
     <div class="tiles">{tiles}</div>
     {chart}
   </section>
 
   <section class="block" aria-labelledby="grades-h">
-    <h2 id="grades-h">What the evidence supports</h2>
-    <p class="block-intro">{grades_intro} <a href="{grades_href}">See the graded table in the report</a>.</p>
+    <h2 id="grades-h">{h_grades}</h2>
+    <p class="block-intro">{grades_intro} <a href="{grades_href}">{grades_link}</a>.</p>
     <div class="grade-grid">{grades}</div>
   </section>
 
   <section class="block" aria-labelledby="report-h">
-    <h2 id="report-h">The report, section by section</h2>
+    <h2 id="report-h">{h_report}</h2>
     <ol class="rows">{sections}</ol>
   </section>
 
   <section class="block" aria-labelledby="notes-h">
-    <h2 id="notes-h">Research files</h2>
-    <p class="block-intro">The working notes behind the report. Each finding is tagged by the kind of source it rests on, and each section lists what could not be verified.</p>
+    <h2 id="notes-h">{h_notes}</h2>
+    <p class="block-intro">{notes_intro}</p>
     <div class="cards">{notes}</div>
   </section>
 
   <section class="block" aria-labelledby="checks-h">
-    <h2 id="checks-h">Checks that would settle the open questions</h2>
-    <p class="block-intro">{checks_intro} <a href="{checks_href}">Read the conclusion</a>.</p>
+    <h2 id="checks-h">{h_checks}</h2>
+    <p class="block-intro">{checks_intro} <a href="{checks_href}">{checks_link}</a>.</p>
     <ol class="checks">{checks}</ol>
   </section>
 </div>""".format(
-        as_of=esc(site["as_of"]),
-        headline=esc(site["headline"]),
-        verdict=esc(site["verdict"]),
+        eyebrow=ctx.e(t["home_eyebrow"].format(as_of=site["as_of"])),
+        headline=ctx.e(site["headline"]),
+        assessment=ctx.e(t["assessment"]),
+        verdict=ctx.e(site["verdict"]),
         lead=lead,
+        report_url=ctx.url("/report/"),
+        notes_url=ctx.url("/notes/"),
+        btn_report=ctx.e(t["btn_report"]),
+        btn_notes=ctx.e(t["btn_notes"]),
         arrow=ICONS["arrow"],
-        figures_note=esc(site["figures_note"]),
+        h_figures=ctx.e(t["h_figures"]),
+        figures_note=ctx.e(site["figures_note"]),
         tiles=tiles,
-        chart=chart_html(site["chart"], docs),
-        grades_intro=esc(site["grades_intro"]),
-        grades_href=resolve_ref(site["grades_ref"], docs),
+        chart=chart_html(ctx, site["chart"]),
+        h_grades=ctx.e(t["h_grades"]),
+        grades_intro=ctx.e(site["grades_intro"]),
+        grades_href=resolve_ref(ctx, site["grades_ref"]),
+        grades_link=ctx.e(t["grades_link"]),
         grades="".join(grades),
+        h_report=ctx.e(t["h_report"]),
         sections=sections,
+        h_notes=ctx.e(t["h_notes"]),
+        notes_intro=ctx.e(t["notes_intro"]),
         notes=notes,
-        checks_intro=esc(site["checks_intro"]),
-        checks_href=resolve_ref(site["checks_ref"], docs),
+        h_checks=ctx.e(t["h_checks"]),
+        checks_intro=ctx.e(site["checks_intro"]),
+        checks_href=resolve_ref(ctx, site["checks_ref"]),
+        checks_link=ctx.e(t["checks_link"]),
         checks=checks,
     )
     return layout(
+        ctx,
         title=site["site_name"],
         description=site["verdict"],
         active="overview",
+        path="/",
         body=body,
-        site=site,
-        version=version,
         page_class="page-home",
     )
 
 
-def note_card(note, docs) -> str:
-    doc = docs["notes/" + note["slug"]]
-    return (
-        '<a class="card" href="%s"><h3>%s</h3><p>%s</p><p class="card-meta">%d sections \u00b7 about %d min \u00b7 %d cited links</p></a>'
-        % (
-            doc.url,
-            esc(note["title"]),
-            esc(note["summary"]),
-            len(doc.h2_ids),
-            doc.minutes,
-            len({href for href, _ in doc.links}),
-        )
-    )
-
-
-TAG_LEGEND = [
-    ("primary", "Primary, registry or legal text", "Read directly from a filing, register, contract or the company's own legal pages."),
-    ("independent", "Press, third party or aggregator", "Reported by an outside source that is secondary but not a party to the dispute."),
-    ("company", "Company claim, marketing or affiliate", "Stated by Kinesis, ABX or someone paid to promote them, and not independently confirmed."),
-    ("adversarial", "Critic, complainant or competitor", "From an anonymous critic, an affected customer or a rival. A lead, not an established fact."),
-]
-
-
-def notes_index(site, docs, version) -> str:
-    cards = "".join(note_card(note, docs) for note in site["notes"])
+def notes_index(ctx) -> str:
+    t = ctx.t
+    cards = "".join(note_card(ctx, note) for note in ctx.site["notes"])
     legend = "".join(
-        '<li><span class="tag tag-%s">%s</span><span>%s</span></li>' % (cls, esc(label), esc(text))
-        for cls, label, text in TAG_LEGEND
+        '<li><span class="tag tag-%s">%s</span><span>%s</span></li>' % (cls, ctx.e(label), ctx.e(text))
+        for cls, label, text in t["legend"]
     )
     body = """<div class="wrap listing">
   <header class="doc-head">
-    <p class="eyebrow">Research files \u00b7 as of {as_of}</p>
-    <h1>The working notes behind the report</h1>
-    <p class="lede">Five files, one per line of enquiry. Each answers a set of questions with a takeaway, the cited findings, the inferences drawn and the gaps left open.</p>
+    <p class="eyebrow">{eyebrow}</p>
+    <h1>{title}</h1>
+    <p class="lede">{lede}</p>
   </header>
   <div class="cards">{cards}</div>
   <section class="block" aria-labelledby="legend-h">
-    <h2 id="legend-h">How findings are labelled</h2>
-    <p class="block-intro">Every finding carries a label for the kind of source it rests on. The colour of the dot groups the labels into four families.</p>
+    <h2 id="legend-h">{legend_title}</h2>
+    <p class="block-intro">{legend_intro}</p>
     <ul class="legend">{legend}</ul>
-    <p class="block-intro">The file on fraud claims also grades each allegation: substantiated, credible but unproven, unverified, or checked and found false or outdated.</p>
+    <p class="block-intro">{legend_grades}</p>
   </section>
-</div>""".format(as_of=esc(site["as_of"]), cards=cards, legend=legend)
+</div>""".format(
+        eyebrow=ctx.e(t["notes_index_eyebrow"].format(as_of=ctx.site["as_of"])),
+        title=ctx.e(t["notes_index_title"]),
+        lede=ctx.e(t["notes_index_lede"]),
+        cards=cards,
+        legend_title=ctx.e(t["legend_title"]),
+        legend_intro=ctx.e(t["legend_intro"]),
+        legend=legend,
+        legend_grades=ctx.e(t["legend_grades"]),
+    )
     return layout(
-        title="Research files \u2013 " + site["site_name"],
-        description="The five research files behind the Kinesis Money due-diligence report.",
+        ctx,
+        title="%s \u2013 %s" % (t["h_notes"], ctx.site["site_name"]),
+        description=t["notes_index_desc"],
         active="notes",
+        path="/notes/",
         body=body,
-        site=site,
-        version=version,
         page_class="page-listing",
     )
 
 
-def sources_page(site, docs, version) -> str:
+def sources_page(ctx) -> str:
+    t = ctx.t
     by_url = OrderedDict()
-    for doc in docs.values():
+    for doc in ctx.docs.values():
         for href, text in doc.links:
             entry = by_url.setdefault(href, {"text": "", "docs": OrderedDict()})
             if text and (not entry["text"] or len(text) > len(entry["text"])) and not text.startswith("http"):
@@ -565,12 +653,12 @@ def sources_page(site, docs, version) -> str:
     for host, entries in ordered:
         rows = []
         for href, entry in entries:
-            cited = ", ".join('<a href="%s">%s</a>' % (url, esc(label)) for url, label in entry["docs"].items())
+            cited = ", ".join('<a href="%s">%s</a>' % (url, ctx.e(label)) for url, label in entry["docs"].items())
             shown = re.sub(r"^https?://(www\.)?", "", href)
             rows.append(
                 '<li><a class="src-link" href="%s" target="_blank" rel="noopener noreferrer">%s</a>'
-                '<span class="src-url">%s</span><span class="src-cited">Cited in %s</span></li>'
-                % (esc(href), esc(entry["text"] or shown), esc(shown), cited)
+                '<span class="src-url">%s</span><span class="src-cited">%s %s</span></li>'
+                % (esc(href), ctx.e(entry["text"] or shown), esc(shown), ctx.e(t["sources_cited"]), cited)
             )
         groups.append(
             '<details class="src-group"%s><summary><span class="src-host">%s</span><span class="src-count">%d</span></summary><ul>%s</ul></details>'
@@ -578,38 +666,51 @@ def sources_page(site, docs, version) -> str:
         )
     body = """<div class="wrap listing">
   <header class="doc-head">
-    <p class="eyebrow">Sources \u00b7 as of {as_of}</p>
-    <h1>Every source cited, by site</h1>
-    <p class="lede">{count} distinct links across {hosts} sites, drawn from the report and the five research files. A link's presence here means it was cited, not that it is reliable: the files say which sources are primary, promotional or adversarial.</p>
+    <p class="eyebrow">{eyebrow}</p>
+    <h1>{title}</h1>
+    <p class="lede">{lede}</p>
   </header>
   <div class="src-list">{groups}</div>
-</div>""".format(as_of=esc(site["as_of"]), count=len(by_url), hosts=len(domains), groups="".join(groups))
+</div>""".format(
+        eyebrow=ctx.e(t["sources_eyebrow"].format(as_of=ctx.site["as_of"])),
+        title=ctx.e(t["sources_title"]),
+        lede=ctx.e(t["sources_lede"].format(count=len(by_url), hosts=len(domains))),
+        groups="".join(groups),
+    )
     return layout(
-        title="Sources \u2013 " + site["site_name"],
-        description="Every source cited in the Kinesis Money due-diligence report and research files.",
+        ctx,
+        title="%s \u2013 %s" % (t["nav_sources"], ctx.site["site_name"]),
+        description=t["sources_desc"],
         active="sources",
+        path="/sources/",
         body=body,
-        site=site,
-        version=version,
         page_class="page-listing",
     )
 
 
-def not_found(site, version) -> str:
+def not_found(ctx) -> str:
+    t = ctx.t
     body = """<div class="wrap listing">
   <header class="doc-head">
-    <p class="eyebrow">Page not found</p>
-    <h1>That page does not exist</h1>
-    <p class="lede">The link may be out of date. Start from the <a href="/">overview</a>, or press / to search the research.</p>
+    <p class="eyebrow">{eyebrow}</p>
+    <h1>{title}</h1>
+    <p class="lede">{before}<a href="{home}">{link}</a>{after}</p>
   </header>
-</div>"""
+</div>""".format(
+        eyebrow=ctx.e(t["nf_eyebrow"]),
+        title=ctx.e(t["nf_title"]),
+        before=ctx.e(t["nf_text_before"]),
+        home=ctx.url("/"),
+        link=ctx.e(t["nf_text_link"]),
+        after=ctx.e(t["nf_text_after"]),
+    )
     return layout(
-        title="Page not found \u2013 " + site["site_name"],
-        description="Page not found.",
+        ctx,
+        title="%s \u2013 %s" % (t["nf_eyebrow"], ctx.site["site_name"]),
+        description=t["nf_eyebrow"],
         active="",
+        path="/",
         body=body,
-        site=site,
-        version=version,
     )
 
 
@@ -629,21 +730,101 @@ def write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def main() -> None:
-    site = json.loads((CONTENT / "overview.json").read_text(encoding="utf-8"))
+def content_path(lang: str, relative: str, missing: list) -> Path:
+    """The translated file if it exists, else the English one."""
+    if lang != SOURCE_LANG:
+        translated = CONTENT / lang / relative
+        if translated.exists():
+            return translated
+        missing.append("%s/%s" % (lang, relative))
+    return CONTENT / relative
+
+
+def load_docs(lang: str, site: dict, english, missing: list) -> OrderedDict:
+    pre = prefix(lang)
+    t = STRINGS[lang]
+
+    def anchors(key):
+        return english[key].headings if english else None
 
     docs = OrderedDict()
-    docs["report"] = Doc(CONTENT / "report.md", "/report/", "Report", toc_depth=3)
+    docs["report"] = Doc(
+        content_path(lang, "report.md", missing), pre + "/report/", t["nav_report"], 3, lang, anchors=anchors("report")
+    )
     for note in site["notes"]:
-        slug = note["slug"]
-        docs["notes/" + slug] = Doc(
-            CONTENT / "notes" / (slug + ".md"),
-            "/notes/%s/" % slug,
+        key = "notes/" + note["slug"]
+        docs[key] = Doc(
+            content_path(lang, key + ".md", missing),
+            "%s/%s/" % (pre, key),
             note["title"],
-            toc_depth=2,
-            grades=slug == "fraud-claims-complaints-audits",
+            2,
+            lang,
+            grades=note["slug"] == "fraud-claims-complaints-audits",
+            anchors=anchors(key),
+        )
+    return docs
+
+
+def build_language(ctx) -> int:
+    out = OUT / ctx.prefix.strip("/") if ctx.prefix else OUT
+    site, t = ctx.site, ctx.t
+    write(out / "index.html", home_page(ctx))
+
+    report = ctx.docs["report"]
+    report.title = site["headline"]
+    write(
+        out / "report" / "index.html",
+        doc_page(
+            ctx,
+            report,
+            eyebrow=t["eyebrow_report"],
+            lede=site["verdict"],
+            active="report",
+            path="/report/",
+            pager='<nav class="pager" aria-label="%s"><a href="%s"><span>%s</span>%s%s</a></nav>'
+            % (esc(t["pager_label_report"]), ctx.url("/notes/"), ctx.e(t["pager_next"]), ctx.e(t["pager_browse"]), ICONS["arrow"]),
+        ),
+    )
+
+    notes = site["notes"]
+    for n, note in enumerate(notes):
+        doc = ctx.docs["notes/" + note["slug"]]
+        doc.title = note["title"]  # the short title; the file's own h1 is long
+        links = []
+        if n > 0:
+            prev = notes[n - 1]
+            links.append(
+                '<a class="pager-prev" href="%s"><span>%s</span>%s</a>'
+                % (ctx.url("/notes/%s/" % prev["slug"]), ctx.e(t["pager_prev_file"]), ctx.e(prev["title"]))
+            )
+        if n < len(notes) - 1:
+            nxt = notes[n + 1]
+            links.append(
+                '<a class="pager-next" href="%s"><span>%s</span>%s%s</a>'
+                % (ctx.url("/notes/%s/" % nxt["slug"]), ctx.e(t["pager_next_file"]), ctx.e(nxt["title"]), ICONS["arrow"])
+            )
+        write(
+            out / "notes" / note["slug"] / "index.html",
+            doc_page(
+                ctx,
+                doc,
+                eyebrow=t["eyebrow_note"].format(n=n + 1, total=len(notes)),
+                lede=note["summary"],
+                active="notes",
+                path="/notes/%s/" % note["slug"],
+                pager='<nav class="pager" aria-label="%s">%s</nav>' % (esc(t["pager_label_notes"]), "".join(links)),
+            ),
         )
 
+    write(out / "notes" / "index.html", notes_index(ctx))
+    write(out / "sources" / "index.html", sources_page(ctx))
+
+    index = [section for doc in ctx.docs.values() for section in doc.sections]
+    write(out / "search-index.json", json.dumps(index, ensure_ascii=False, separators=(",", ":")))
+    return len(index)
+
+
+def main() -> int:
     digest = hashlib.sha256()
     for name in ("styles.css", "app.js"):
         digest.update((STATIC / name).read_bytes())
@@ -656,65 +837,33 @@ def main() -> None:
         shutil.copyfile(STATIC / name, OUT / "assets" / name)
     write(OUT / "assets" / "favicon.svg", FAVICON)
 
-    write(OUT / "index.html", home_page(site, docs, version))
-
-    report = docs["report"]
-    report.title = site["headline"]
-    write(
-        OUT / "report" / "index.html",
-        doc_page(
-            report,
-            eyebrow="Executive report",
-            lede=site["verdict"],
-            site=site,
-            version=version,
-            active="report",
-            pager='<nav class="pager" aria-label="Continue reading"><a href="/notes/"><span>Next</span>Browse the research files%s</a></nav>'
-            % ICONS["arrow"],
-        ),
-    )
-
-    notes = site["notes"]
-    for n, note in enumerate(notes):
-        doc = docs["notes/" + note["slug"]]
-        doc.title = note["title"]  # the short title; the file's own h1 is long
-        links = []
-        if n > 0:
-            prev = notes[n - 1]
-            links.append(
-                '<a class="pager-prev" href="/notes/%s/"><span>Previous file</span>%s</a>' % (prev["slug"], esc(prev["title"]))
-            )
-        if n < len(notes) - 1:
-            nxt = notes[n + 1]
-            links.append(
-                '<a class="pager-next" href="/notes/%s/"><span>Next file</span>%s%s</a>'
-                % (nxt["slug"], esc(nxt["title"]), ICONS["arrow"])
-            )
-        write(
-            OUT / "notes" / note["slug"] / "index.html",
-            doc_page(
-                doc,
-                eyebrow="Research file %d of %d \u00b7 working notes" % (n + 1, len(notes)),
-                lede=note["summary"],
-                site=site,
-                version=version,
-                active="notes",
-                pager='<nav class="pager" aria-label="More research files">%s</nav>' % "".join(links),
-            ),
-        )
-
-    write(OUT / "notes" / "index.html", notes_index(site, docs, version))
-    write(OUT / "sources" / "index.html", sources_page(site, docs, version))
-    write(OUT / "404.html", not_found(site, version))
-
-    index = [section for doc in docs.values() for section in doc.sections]
-    write(OUT / "search-index.json", json.dumps(index, ensure_ascii=False, separators=(",", ":")))
+    missing = []
+    english_docs = None
+    english_site = None
+    for lang in LANGS:
+        if lang == SOURCE_LANG:
+            site = json.loads((CONTENT / "overview.json").read_text(encoding="utf-8"))
+            english_site = site
+        else:
+            site = json.loads(content_path(lang, "overview.json", missing).read_text(encoding="utf-8"))
+            for key in ("figures", "grades", "sections", "notes", "checks"):
+                if len(site[key]) != len(english_site[key]):
+                    raise SystemExit("content/%s/overview.json: '%s' has a different length from the English file" % (lang, key))
+        docs = load_docs(lang, site, english_docs, missing)
+        if lang == SOURCE_LANG:
+            english_docs = docs
+        ctx = Ctx(lang, site, docs, version)
+        sections = build_language(ctx)
+        if lang == SOURCE_LANG:
+            write(OUT / "404.html", not_found(ctx))
+        print("%s: %d search sections" % (lang, sections))
 
     pages = sorted(p.relative_to(OUT).as_posix() for p in OUT.rglob("*.html"))
-    print("Built %d pages, %d search sections, version %s" % (len(pages), len(index), version))
-    for page in pages:
-        print("  /" + page)
+    print("Built %d pages, version %s" % (len(pages), version))
+    for item in missing:
+        print("WARNING: no translation yet, English text used: content/%s" % item)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -16,6 +16,8 @@ The research is current to 23 December 2026. It reports facts and attributed opi
 
 Search covers the report and all five research files. Press `/` on any page.
 
+The site is in English and Russian. The switch is in the top-right corner of every page; Russian pages live under `/ru/` and keep the same section anchors, so switching language keeps your place.
+
 ## Layout
 
 | Path | What it is |
@@ -23,7 +25,10 @@ Search covers the report and all five research files. Press `/` on any page.
 | `content/report.md` | The executive report |
 | `content/notes/*.md` | The research files behind it |
 | `content/overview.json` | The overview page: headline, key figures, chart, graded evidence |
-| `site/build.py` | Turns `content/` into the site |
+| `content/ru/` | The Russian translation of all of the above, file for file |
+| `site/build.py` | Turns `content/` into the site, once per language |
+| `site/strings.json` | Interface text in both languages: navigation, labels, messages |
+| `site/i18n_tools.py` | Checks a translation against its English source |
 | `site/static/` | The stylesheet and the search script |
 | `public/` | The built site. Generated: do not edit by hand |
 | `vercel.json` | Tells Vercel to serve `public/` and sets response headers |
@@ -50,11 +55,19 @@ Preview locally at http://localhost:4173:
 python3 -m http.server 4173 --directory public
 ```
 
+English is the source of truth. If you change an English file, change its Russian twin in `content/ru/` on the same lines, then check it:
+
+```bash
+python3 site/i18n_tools.py check content/report.md content/ru/report.md
+```
+
+The check compares the two files line by line: same structure, same links, same source labels and same numbers. It cannot judge wording. A Russian file that is missing falls back to the English text, and the build says so.
+
 Commit `public/` along with the source change. Vercel runs no build step: it serves `public/` exactly as committed, so a change that is not rebuilt does not reach the site.
 
 ## Deployment
 
-The Vercel project `kinesisresearch` is connected to this repository with no framework preset. Its production branch is `research/initial-import`; pushes to any other branch get a preview deployment.
+The Vercel project `kinesisresearch` is connected to this repository with no framework preset. Pushes to its production branch go live; pushes to any other branch get a preview deployment, which can be promoted to production in Vercel. Check the project's settings in Vercel for which branch is the production one.
 
 Deployments are behind Vercel Authentication, so only members of the Vercel team can open them. Pages also carry `noindex` so search engines do not list them if that protection is ever lifted. Review both before making the site public: the research names real people and relays unverified allegations, each labelled as such.
 

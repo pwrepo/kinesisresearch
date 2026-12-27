@@ -1,6 +1,15 @@
-// Table of contents behaviour and full-text search. No dependencies.
+// Language switch, table of contents and full-text search. No dependencies.
 (function () {
   "use strict";
+
+  // ---- language switch ---------------------------------------------------
+  // Keep the reader on the same section when they change language.
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest("[data-lang-link]");
+    if (link && window.location.hash) {
+      link.setAttribute("href", link.getAttribute("href").split("#")[0] + window.location.hash);
+    }
+  });
 
   // ---- table of contents -------------------------------------------------
   var toc = document.querySelector("[data-toc]");
@@ -74,13 +83,14 @@
   var input = dialog.querySelector("[data-search-input]");
   var status = dialog.querySelector("[data-search-status]");
   var list = dialog.querySelector("[data-search-results]");
+  var msg = dialog.dataset;
   var index = null;
   var loading = null;
 
   function load() {
     if (index) return Promise.resolve(index);
     if (!loading) {
-      loading = fetch("/search-index.json")
+      loading = fetch(msg.index || "/search-index.json")
         .then(function (res) {
           if (!res.ok) throw new Error("HTTP " + res.status);
           return res.json();
@@ -180,19 +190,22 @@
     var query = input.value.trim();
     list.textContent = "";
     if (query.length < 2) {
-      status.textContent = "Type at least two characters.";
+      status.textContent = msg.msgMin;
       return;
     }
     var result = find(query);
     var shown = result.hits.slice(0, 40);
     if (!result.hits.length) {
-      status.textContent = "No section matches \u201c" + query + "\u201d.";
+      status.textContent = msg.msgNone.replace("{q}", query);
       return;
     }
-    status.textContent =
-      result.hits.length === 1
-        ? "1 matching section."
-        : result.hits.length + " matching sections" + (result.hits.length > shown.length ? ", showing the top " + shown.length + "." : ".");
+    if (result.hits.length === 1) {
+      status.textContent = msg.msgOne;
+    } else if (result.hits.length > shown.length) {
+      status.textContent = msg.msgTop.replace("{n}", result.hits.length).replace("{m}", shown.length);
+    } else {
+      status.textContent = msg.msgMany.replace("{n}", result.hits.length);
+    }
     shown.forEach(function (hit) {
       var entry = hit.entry;
       var item = document.createElement("li");
@@ -221,9 +234,9 @@
     input.focus();
     input.select();
     if (!index) {
-      status.textContent = "Loading the search index\u2026";
+      status.textContent = msg.msgLoading;
       load().then(render, function () {
-        status.textContent = "The search index could not be loaded. Reload the page and try again.";
+        status.textContent = msg.msgError;
       });
     }
   }
