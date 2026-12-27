@@ -69,7 +69,7 @@ Commit `public/` along with the source change. Vercel runs no build step: it ser
 
 All work is merged to `master`, the repository's default branch.
 
-The Vercel project `kinesisresearch` is connected to this repository with no framework preset. A push to its production branch goes live; a push to any other branch gets a preview deployment. The production branch is set in Vercel under Settings, Environments, Production, Branch Tracking, and should be `master`.
+The Vercel project `kinesisresearch` is connected to this repository with no framework preset. Every push to `master` goes live on production; a push to any other branch gets a preview deployment. The production branch is set in Vercel under Settings, Environments, Production, Branch Tracking.
 
 Deployments are behind Vercel Authentication, so only members of the Vercel team can open them. Pages also carry `noindex` so search engines do not list them if that protection is ever lifted. Review both before making the site public: the research names real people and relays unverified allegations, each labelled as such.
 
