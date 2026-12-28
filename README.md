@@ -25,10 +25,12 @@ The site is in English and Russian. The switch is in the top-right corner of eve
 | `content/report.md` | The executive report |
 | `content/notes/*.md` | The research files behind it |
 | `content/overview.json` | The overview page: headline, key figures, chart, graded evidence |
+| `content/liquidity.json` | Daily trading volume and market value for XAUT, PAXG and KAU, behind the overview's liquidity chart |
 | `content/ru/` | The Russian translation of all of the above, file for file |
 | `site/build.py` | Turns `content/` into the site, once per language |
 | `site/strings.json` | Interface text in both languages: navigation, labels, messages |
 | `site/i18n_tools.py` | Checks a translation against its English source |
+| `site/fetch_liquidity.py` | Refreshes `content/liquidity.json` from CoinGecko |
 | `site/static/` | The stylesheet and the search script |
 | `public/` | The built site. Generated: do not edit by hand |
 | `vercel.json` | Tells Vercel to serve `public/` and sets response headers |
@@ -53,6 +55,12 @@ Preview locally at http://localhost:4173:
 
 ```bash
 python3 -m http.server 4173 --directory public
+```
+
+The liquidity chart on the overview shows one day and 30 days of trading volume up to a chosen date. It is pinned to the research date. To move it, fetch again with a new date and rebuild; leaving out `--as-of` takes the latest complete day:
+
+```bash
+python3 site/fetch_liquidity.py --as-of 2026-12-23
 ```
 
 English is the source of truth. If you change an English file, change its Russian twin in `content/ru/` on the same lines, then check it:

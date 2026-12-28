@@ -511,7 +511,7 @@ kbd {
 .bar {
   display: block;
   flex: none;
-  width: calc((100% - 4.5rem) * var(--v));
+  width: calc((100% - var(--bar-label, 4.5rem)) * var(--v));
   min-width: 2px;
   height: 20px;
   border-radius: 0 4px 4px 0;
@@ -550,6 +550,45 @@ kbd {
 .bar-row:hover::after,
 .bar-row:focus-visible::after {
   opacity: 1;
+}
+
+/* two panels side by side: one day and 30 days */
+.chart-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 2.5rem;
+  margin-top: 1.1rem;
+}
+
+.chart-panel h4 {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.chart-panel .bars {
+  margin-top: 0.7rem;
+}
+
+.chart-panel .bar-row {
+  grid-template-columns: 9.5rem 1fr;
+}
+
+.chart-panel .bar-row::after {
+  left: 0;
+}
+
+.chart-note {
+  max-width: 46rem;
+  margin-top: 1.1rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+/* Russian value labels are longer: "$4,61 млрд" */
+:lang(ru) .bar-plot {
+  --bar-label: 6.75rem;
 }
 
 .chart-source {
@@ -1258,6 +1297,10 @@ mark {
 }
 
 @media (max-width: 900px) {
+  .chart-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .doc-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;

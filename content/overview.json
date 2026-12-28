@@ -59,7 +59,7 @@
     },
     {
       "label": "Holder's yield, April 2026",
-      "value": "0.03\u20130.04%",
+      "value": "0.03–0.04%",
       "note": "A year, against audited supply: far below the cost of getting in and out.",
       "ref": "report#5"
     }
@@ -70,10 +70,32 @@
     "source": "CoinGecko and CoinPaprika, as cited in the report. KAU supply is issuer-reported.",
     "ref": "report#5",
     "rows": [
-      {"name": "Tether Gold (XAUT)", "value": 2.91, "label": "$2.91B"},
-      {"name": "PAX Gold (PAXG)", "value": 1.56, "label": "$1.56B"},
-      {"name": "Kinesis gold (KAU)", "value": 0.314, "label": "$0.31B", "emphasis": true}
+      {
+        "name": "Tether Gold (XAUT)",
+        "value": 2.91,
+        "label": "$2.91B"
+      },
+      {
+        "name": "PAX Gold (PAXG)",
+        "value": 1.56,
+        "label": "$1.56B"
+      },
+      {
+        "name": "Kinesis gold (KAU)",
+        "value": 0.314,
+        "label": "$0.31B",
+        "emphasis": true
+      }
     ]
+  },
+  "liquidity": {
+    "title": "KAU trades a tiny fraction of what its peers do",
+    "ref": "report#5",
+    "names": {
+      "xaut": "Tether Gold (XAUT)",
+      "paxg": "PAX Gold (PAXG)",
+      "kau": "Kinesis gold (KAU)"
+    }
   },
   "grades_intro": "The public record on Kinesis is polarised. Nearly all critical analysis traces to two anonymous critics and one competitor, and most favourable coverage comes from paid affiliates, so each claim is graded by how well it is substantiated.",
   "grades": [

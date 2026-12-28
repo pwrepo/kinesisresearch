@@ -482,6 +482,111 @@ def chart_html(ctx, chart) -> str:
     )
 
 
+def money(value: float, lang: str, exact: bool = False) -> str:
+    """US dollars for a label ($56.7K, $4.61B) or in full for a tooltip."""
+    t = STRINGS[lang]
+    if exact:
+        digits = "{:,}".format(round(value))
+        return t["money_exact"].format(n=digits if lang == SOURCE_LANG else digits.replace(",", " "))
+    for size, unit in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if value >= size:
+            scaled = value / size
+            decimals = 2 if scaled < 10 else 1 if scaled < 100 else 0
+            number = "%.*f" % (decimals, scaled)
+            break
+    else:
+        number, unit = "%d" % round(value), ""
+    if lang == "ru":
+        number = number.replace(".", ",")
+    return t["money_compact"].format(n=number, unit=t["money_units"][unit])
+
+
+def percent(value: float, lang: str) -> str:
+    number = "%.1f" % value if value >= 1 else "%.2f" % value
+    return number.replace(".", ",") if lang == "ru" else number
+
+
+def long_date(iso: str, lang: str) -> str:
+    t = STRINGS[lang]
+    year, month, day = (int(part) for part in iso.split("-"))
+    return t["date_format"].format(d=day, month=t["months"][month - 1], y=year)
+
+
+def liquidity_html(ctx, spec) -> str:
+    """Two bar panels, one day and 30 days of trading volume, from
+    content/liquidity.json (written by site/fetch_liquidity.py)."""
+    data = json.loads((CONTENT / "liquidity.json").read_text(encoding="utf-8"))
+    t, lang = ctx.t, ctx.lang
+    window = data["window_days"]
+    stats = OrderedDict()
+    for coin in data["coins"]:
+        days = coin["days"]
+        if days[-1][0] != data["as_of"] or len(days) < window:
+            raise SystemExit("content/liquidity.json: %s does not cover %d days to %s" % (coin["id"], window, data["as_of"]))
+        volumes = [row[1] for row in days[-window:]]
+        market_value = days[-1][2]
+        stats[coin["key"]] = {
+            "name": spec["names"][coin["key"]],
+            "day": volumes[-1],
+            "month": sum(volumes),
+            "market_value": market_value,
+            "low": min(volumes),
+            "high": max(volumes),
+            "turnover": sum(volumes) / window / market_value * 100,
+        }
+
+    def panel(title, field, tip_key):
+        top = max(s[field] for s in stats.values())
+        rows = []
+        for key, s in stats.items():
+            tip = t[tip_key].format(
+                name=s["name"],
+                amount=money(s[field], lang, exact=True),
+                turnover=percent(s[field] / s["market_value"] * 100, lang),
+            )
+            rows.append(
+                '<div class="bar-row%s" role="listitem" tabindex="0" data-tip="%s">'
+                '<span class="bar-name">%s</span>'
+                '<span class="bar-plot"><span class="bar" style="--v:%.5f"></span>'
+                '<span class="bar-value">%s</span></span></div>'
+                % (
+                    " is-emphasis" if key == "kau" else "",
+                    ctx.e(tip),
+                    ctx.e(s["name"]),
+                    s[field] / top,
+                    ctx.e(money(s[field], lang)),
+                )
+            )
+        return '<section class="chart-panel"><h4>%s</h4><div class="bars" role="list">%s</div></section>' % (
+            ctx.e(title),
+            "".join(rows),
+        )
+
+    as_of = long_date(data["as_of"], lang)
+    note = t["liq_note"].format(
+        xaut=percent(stats["xaut"]["turnover"], lang),
+        paxg=percent(stats["paxg"]["turnover"], lang),
+        kau=percent(stats["kau"]["turnover"], lang),
+        low=money(stats["kau"]["low"], lang),
+        high=money(stats["kau"]["high"], lang),
+    )
+    return """<figure class="chart">
+  <figcaption><h3>{title}</h3><p>{subtitle}</p></figcaption>
+  <div class="chart-panels">{daily}{monthly}</div>
+  <p class="chart-note">{note}</p>
+  <p class="chart-source">{source} <a href="{href}">{link}</a>.</p>
+</figure>""".format(
+        title=ctx.e(spec["title"]),
+        subtitle=ctx.e(t["liq_subtitle"]),
+        daily=panel(t["liq_daily"].format(date=as_of), "day", "liq_tip_daily"),
+        monthly=panel(t["liq_monthly"].format(n=window, date=as_of), "month", "liq_tip_monthly"),
+        note=ctx.e(note),
+        source=ctx.e(t["liq_source"].format(source=data["source"], retrieved=long_date(data["retrieved"], lang))),
+        href=resolve_ref(ctx, spec["ref"]),
+        link=ctx.e(t["chart_link"]),
+    )
+
+
 def note_card(ctx, note) -> str:
     doc = ctx.docs["notes/" + note["slug"]]
     meta = ctx.t["card_meta"].format(sections=len(doc.h2_ids), min=doc.minutes, links=doc.link_count)
@@ -564,7 +669,7 @@ def home_page(ctx) -> str:
         h_figures=ctx.e(t["h_figures"]),
         figures_note=ctx.e(site["figures_note"]),
         tiles=tiles,
-        chart=chart_html(ctx, site["chart"]),
+        chart=chart_html(ctx, site["chart"]) + "\n    " + liquidity_html(ctx, site["liquidity"]),
         h_grades=ctx.e(t["h_grades"]),
         grades_intro=ctx.e(site["grades_intro"]),
         grades_href=resolve_ref(ctx, site["grades_ref"]),

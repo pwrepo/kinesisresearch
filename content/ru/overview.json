@@ -70,10 +70,32 @@
     "source": "CoinGecko и CoinPaprika, как указано в отчёте. Объём KAU в обращении — по данным эмитента.",
     "ref": "report#5",
     "rows": [
-      {"name": "Tether Gold (XAUT)", "value": 2.91, "label": "$2,91 млрд"},
-      {"name": "PAX Gold (PAXG)", "value": 1.56, "label": "$1,56 млрд"},
-      {"name": "Золото Kinesis (KAU)", "value": 0.314, "label": "$0,31 млрд", "emphasis": true}
+      {
+        "name": "Tether Gold (XAUT)",
+        "value": 2.91,
+        "label": "$2,91 млрд"
+      },
+      {
+        "name": "PAX Gold (PAXG)",
+        "value": 1.56,
+        "label": "$1,56 млрд"
+      },
+      {
+        "name": "Золото Kinesis (KAU)",
+        "value": 0.314,
+        "label": "$0,31 млрд",
+        "emphasis": true
+      }
     ]
+  },
+  "liquidity": {
+    "title": "Объём торгов KAU — малая доля оборота аналогов",
+    "ref": "report#5",
+    "names": {
+      "xaut": "Tether Gold (XAUT)",
+      "paxg": "PAX Gold (PAXG)",
+      "kau": "Золото Kinesis (KAU)"
+    }
   },
   "grades_intro": "Публичные сведения о Kinesis поляризованы. Почти весь критический анализ восходит к двум анонимным критикам и одному конкуренту, а большинство благоприятных публикаций принадлежит оплачиваемым партнёрам, поэтому каждое утверждение оценено по степени его подтверждённости.",
   "grades": [

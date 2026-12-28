@@ -116,7 +116,37 @@
       "B": "Credible, unproven",
       "C": "Unverified",
       "D": "False or outdated"
-    }
+    },
+    "liq_subtitle": "Trading volume in US dollars, as reported by exchanges",
+    "liq_daily": "In one day: {date}",
+    "liq_monthly": "In the {n} days to {date}",
+    "liq_tip_daily": "{name}: {amount} traded in the day, {turnover}% of its market value",
+    "liq_tip_monthly": "{name}: {amount} traded in 30 days, {turnover}% of its market value",
+    "liq_note": "Over these 30 days an average of {xaut}% of Tether Gold's market value and {paxg}% of PAX Gold's changed hands each day, against {kau}% of KAU's. KAU's daily volume ranged from {low} to {high}.",
+    "liq_source": "Source: {source} daily volume data, retrieved {retrieved}. Exchanges report their own volumes, and almost all KAU trading is on Kinesis's own exchange.",
+    "money_compact": "${n}{unit}",
+    "money_units": {
+      "": "",
+      "K": "K",
+      "M": "M",
+      "B": "B"
+    },
+    "money_exact": "US${n}",
+    "date_format": "{d} {month} {y}",
+    "months": [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December"
+    ]
   },
   "ru": {
     "html_lang": "ru",
@@ -235,6 +265,36 @@
       "B": "Правдоподобно, не доказано",
       "C": "Не проверено",
       "D": "Ложно или устарело"
-    }
+    },
+    "liq_subtitle": "Объём торгов в долларах США по данным бирж",
+    "liq_daily": "За один день: {date}",
+    "liq_monthly": "За {n} дней по {date}",
+    "liq_tip_daily": "{name}: объём торгов за день — {amount}, {turnover}% рыночной стоимости",
+    "liq_tip_monthly": "{name}: объём торгов за 30 дней — {amount}, {turnover}% рыночной стоимости",
+    "liq_note": "За эти 30 дней в среднем за день из рук в руки переходило {xaut}% рыночной стоимости Tether Gold и {paxg}% рыночной стоимости PAX Gold против {kau}% у KAU. Дневной объём торгов KAU колебался от {low} до {high} в день.",
+    "liq_source": "Источник: данные {source} о дневном объёме торгов, получены {retrieved}. Биржи сами сообщают свои объёмы, и почти вся торговля KAU идёт на собственной бирже Kinesis.",
+    "money_compact": "${n}{unit}",
+    "money_units": {
+      "": "",
+      "K": " тыс.",
+      "M": " млн",
+      "B": " млрд"
+    },
+    "money_exact": "{n} долл. США",
+    "date_format": "{d} {month} {y} года",
+    "months": [
+      "января",
+      "февраля",
+      "марта",
+      "апреля",
+      "мая",
+      "июня",
+      "июля",
+      "августа",
+      "сентября",
+      "октября",
+      "ноября",
+      "декабря"
+    ]
   }
 }
